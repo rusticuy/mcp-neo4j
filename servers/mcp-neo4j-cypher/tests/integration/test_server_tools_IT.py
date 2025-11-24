@@ -157,3 +157,28 @@ async def test_timeout_configuration_passed_correctly(async_neo4j_driver):
 
     # The actual timeout values are used internally in Query objects,
     # so this test mainly verifies the parameter is accepted without error
+
+
+@pytest.mark.asyncio(loop_scope="function")
+async def test_list_best_world_events_since_2000(mcp_server: FastMCP, events_data: Any):
+    tool = await mcp_server.get_tool("list_best_world_events_since_2000")
+
+    response = await tool.run(dict(limit=10))
+
+    result = json.loads(response.content[0].text)
+
+    assert isinstance(result, list)
+    assert len(result) == 4
+
+
+@pytest.mark.asyncio(loop_scope="function")
+async def test_list_best_world_events_since_2000_no_events(
+    mcp_server: FastMCP, clear_data: Any
+):
+    tool = await mcp_server.get_tool("list_best_world_events_since_2000")
+
+    response = await tool.run(dict(limit=10))
+    result = json.loads(response.content[0].text)
+
+    assert isinstance(result, list)
+    assert len(result) == 0

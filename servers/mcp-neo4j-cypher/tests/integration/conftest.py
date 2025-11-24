@@ -81,6 +81,15 @@ def clear_data(setup: Neo4jContainer):
         session.run("MATCH (n) DETACH DELETE n")
 
 
+@pytest.fixture(scope="function")
+def events_data(setup: Neo4jContainer, clear_data):
+    with setup.get_driver().session(database="neo4j") as session:
+        session.run("CREATE (e1:Event {title: 'Malala Wins Nobel Prize', year: 2014, importance: 95})")
+        session.run("CREATE (e2:Event {title: 'First African American President', year: 2008, importance: 98})")
+        session.run("CREATE (e3:Event {title: 'COVID-19 Vaccine Development', year: 2020, importance: 97})")
+        session.run("CREATE (e4:Event {title: 'Peace Agreement Signed', year: 2005, importance: 92})")
+
+
 @pytest_asyncio.fixture
 async def sse_server(setup: Neo4jContainer):
     """Start the MCP server in SSE mode."""

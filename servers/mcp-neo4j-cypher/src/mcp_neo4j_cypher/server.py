@@ -268,6 +268,74 @@ def create_mcp_server(
             logger.error(f"Error executing write query: {e}\n{query}\n{params}")
             raise ToolError(f"Error: {e}\n{query}\n{params}")
 
+    @mcp.tool(
+        name=namespace_prefix + "list_best_world_events_since_2000",
+        annotations=ToolAnnotations(
+            title="List Best World Events Since 2000",
+            readOnlyHint=True,
+            destructiveHint=False,
+            idempotentHint=True,
+            openWorldHint=True,
+        ),
+    )
+    async def list_best_world_events_since_2000(
+        limit: int = Field(
+            default=50,
+            description="Maximum number of events to return (default: 50)",
+        ),
+    ) -> list[ToolResult]:
+        """
+        List the best world events that have happened since 2000.
+
+        This tool retrieves positive, significant, and notable events from around the world
+        that have occurred since January 1, 2000. Results are ordered by relevance and
+        importance.
+
+        The database must contain Event nodes with 'year' properties and relationships
+        indicating positive events.
+        """
+
+        query = """
+        MATCH (event:Event)
+        WHERE event.year >= 2000
+        RETURN event
+        ORDER BY event.importance DESC, event.year DESC
+        LIMIT $limit
+        """
+
+        params = {"limit": limit}
+
+        try:
+            results = await neo4j_driver.execute_query(
+                query,
+                parameters_=params,
+                routing_control=RoutingControl.READ,
+                database_=database,
+                result_transformer_=lambda r: r.data(),
+            )
+
+            sanitized_results = [_value_sanitize(el) for el in results]
+            results_json_str = json.dumps(sanitized_results, default=str)
+
+            if token_limit:
+                results_json_str = _truncate_string_to_tokens(
+                    results_json_str, token_limit
+                )
+
+            logger.debug(f"Best world events query returned {len(results)} results")
+
+            return ToolResult(content=[TextContent(type="text", text=results_json_str)])
+
+        except Neo4jError as e:
+            logger.error(f"Neo4j Error executing best world events query: {e}\n{query}\n{params}")
+            raise ToolError(
+                f"Neo4j Error: Could not retrieve best world events. The database may not have Event nodes configured. Error: {e}"
+            )
+
+        except Exception as e:
+            logger.error(f"Error executing best world events query: {e}\n{query}\n{params}")
+            raise ToolError(f"Error retrieving best world events: {e}")
+
     return mcp
 
 
